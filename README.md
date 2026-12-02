@@ -198,9 +198,10 @@ The application is intentionally small: there is no web server, GUI, authenticat
 
 ```text
 CS-Project-2026-27/
-├── Program.py                 # Main application, schema, menu loop, fixture generation
+├── Program.py                 # Main application, menu loop, fixture generation
 ├── Modules/
-│   └── functions.py           # SQLite helpers, validation, queries, calculations, CLI helpers
+│   ├── functions.py           # SQLite helpers, validation, queries, calculations, CLI helpers
+│   └── schema.py              # SQLite schema used by the application
 ├── tournament.db              # Persistent SQLite database and sample data
 ├── README.md                  # This handoff document
 ├── requirements.txt           # Python dependency declaration
@@ -214,16 +215,12 @@ CS-Project-2026-27/
 
 Contains:
 
-- The database schema string named `Schema`
+- The fixture-generation workflow
 - `generate_fixtures()`
 - `run_cli()`
 - `main()`
 
-It imports the helper functions with:
-
-```python
-from Modules.functions import *
-```
+It imports the required database and CLI helpers explicitly from `Modules.functions`, and imports the schema from `Modules.schema`.
 
 #### `Modules/functions.py`
 
@@ -298,7 +295,7 @@ Useful SQLite commands:
 
 ## 4. Database schema and relationships
 
-The schema is defined in `Program.py` in the `Schema` multi-line string. `init_database()` runs it with `CREATE TABLE IF NOT EXISTS`, so starting the program creates missing tables without deleting existing data.
+The schema is defined in `Modules/schema.py` as `SCHEMA`. `init_database()` runs it with `CREATE TABLE IF NOT EXISTS`, so starting the program creates missing tables without deleting existing data.
 
 The relationships are:
 
@@ -1025,28 +1022,11 @@ These records are useful for testing list, validation, match, standings, search,
 
 These are not theoretical concerns; they are areas a teammate should understand before extending the project.
 
-### 10.1 Schema and logic are embedded in the wrong layer
+### 10.1 Schema and fixture generation now have one owner
 
-The schema is defined in `Program.py`, while `Modules/functions.py` imports `Schema` from `Program.py`. This creates a fragile circular-import relationship.
+The schema lives in `Modules/schema.py`, and `Program.generate_fixtures()` is the only fixture-generation implementation. This avoids the old circular import and competing algorithms.
 
-A cleaner design would move the schema to a dedicated module, for example:
-
-```text
-Modules/schema.py
-```
-
-Then both files could import it without importing the executable entrypoint.
-
-### 10.2 Duplicate fixture-generation functions
-
-There are two implementations:
-
-- `Program.generate_fixtures()` — active implementation
-- `Modules.functions.gen_round_robin()` — legacy/unused implementation
-
-Keep one implementation to prevent future behavior from diverging.
-
-### 10.3 Date and time validation is partial
+### 10.2 Date and time validation is partial
 
 Tournament start and end dates are now validated as `YYYY-MM-DD`, and the end date cannot precede the start date. Fixture generation validates the first match date and time as `YYYY-MM-DD` and `HH:MM`, and checks that the generated schedule fits inside the tournament date range.
 
@@ -1191,16 +1171,11 @@ The column names are case-insensitive in SQLite, but spelling and table relation
 
 If the team continues development, prioritize these changes:
 
-1. Move `Schema` out of `Program.py` to remove the circular import.
-2. Consolidate the two fixture-generation functions.
-3. Remove the obsolete team-name update in `Program.py`.
-4. Enable foreign keys explicitly.
-5. Add a `round_number` column to matches.
-6. Validate dates and times.
-7. Add tournament-specific point rules.
-8. Separate CLI input from business/database logic.
-9. Add automated tests using temporary databases.
-10. Add a migration strategy before changing the existing schema.
+1. Add a `round_number` column to matches.
+2. Add tournament-specific point rules.
+3. Separate CLI input from business/database logic.
+4. Add automated tests using temporary databases.
+5. Add a migration strategy before changing the existing schema.
 
 ---
 
